@@ -1,61 +1,127 @@
 """
-train_yolo.py — Advanced Training Script for BDD100K using YOLOv8.
+train_yolo.py — YOLOv8 Training & Fine-Tuning Script.
 
-Optimized for NVIDIA RTX 4060 (Laptop) using CUDA.
-This script performs Fine-tuning on the BDD100K dataset.
+Supports quick local smoke-testing with coco8.yaml (default) or custom
+dataset training (e.g., --data bdd100k.yaml).
+
+Examples:
+    python src/train_yolo.py
+    python src/train_yolo.py --data bdd100k.yaml --epochs 50 --batch 16
 """
 
-import os
+import argparse
 import sys
 from pathlib import Path
-from ultralytics import YOLO
-import torch
 
-# Add root to sys.path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
 
-def main():
-    # 1. Check GPU availability
-    if not torch.cuda.is_available():
-        print("❌ CUDA not available! Training on CPU will be extremely slow.")
-        return
-    
-    device_name = torch.cuda.get_device_name(0)
-    print(f"🚀 Training on: {device_name}")
-    print(f"📦 CUDA Version: {torch.version.cuda}")
 
-    # 2. Path to our configuration
-    yaml_path = Path(__file__).resolve().parent.parent / "bdd100k.yaml"
-    if not yaml_path.exists():
-        print(f"❌ Configuration file not found at: {yaml_path}")
-        return
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse CLI arguments for YOLOv8 training."""
+    parser = argparse.ArgumentParser(
+        description="Train or fine-tune YOLOv8 on a specified dataset YAML."
+    )
+    parser.add_argument(
+        "--data",
+        type=str,
+        default="coco8.yaml",
+        help="Dataset YAML path (default: coco8.yaml for quick smoke-testing; pass bdd100k.yaml for BDD100K).",
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="yolov8n.pt",
+        help="Base YOLOv8 checkpoint to start from (default: yolov8n.pt).",
+    )
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=50,
+        help="Number of training epochs (default: 50).",
+    )
+    parser.add_argument(
+        "--imgsz",
+        type=int,
+        default=640,
+        help="Training image resolution (default: 640).",
+    )
+    parser.add_argument(
+        "--batch",
+        type=int,
+        default=16,
+        help="Batch size (default: 16).",
+    )
+    return parser.parse_args(argv)
 
-    # 3. Load Model
-    # We start with 'yolov8n.pt' (nano) for high speed, 
-    # or 'yolov8s.pt' (small) for better accuracy.
-    model = YOLO("yolov8n.pt") 
 
-    # 4. Start Training
-    print("\n⚡ Starting Training Phase...")
-    results = model.train(
-        data="coco8.yaml",  # Auto-downloads a tiny 8-image dataset for testing
-        epochs=50,          # Start with 50 epochs
-        imgsz=640,          # Standard resolution for BDD100K
-        batch=16,           # Optimal for RTX 4060 (8GB VRAM)
-        device=0,           # Use GPU 0
-        project="AV_Perception",
-        name="bdd100k_finetune",
-        exist_ok=True,
-        pretrained=True,
-        optimizer="AdamW",  # Better convergence for fine-tuning
-        lr0=0.01,           # Initial learning rate
-        patience=10,        # Early stopping if no improvement
-        workers=4,          # DataLoader workers
-        amp=True            # Automatic Mixed Precision (saves VRAM & time)
+def resolve_data_config(data_arg: str) -> str:
+    """
+    Resolve a dataset YAML argument honestly.
+
+    - Built-in Ultralytics smoke-test config 'coco8.yaml' is passed through directly.
+    - Explicit local paths (such as 'bdd100k.yaml') are resolved relative to the
+      working directory or repository root and validated to exist.
+    """
+    candidate = Path(data_arg)
+    if candidate.exists():
+        return str(candidate)
+
+    repo_candidate = ROOT_DIR / data_arg
+    if repo_candidate.exists():
+        return str(repo_candidate)
+
+    if data_arg == "coco8.yaml":
+        return data_arg
+
+    raise FileNotFoundError(
+        f"Dataset configuration file not found: {data_arg} "
+        f"(checked {candidate.resolve()} and {repo_candidate})"
     )
 
-    print("\n✅ Training Complete!")
-    print(f"🏆 Best model saved at: {results.save_dir}/weights/best.pt")
+
+def main(argv: list[str] | None = None):
+    args = parse_args(argv)
+
+    import torch
+    from ultralytics import YOLO
+
+    data_config = resolve_data_config(args.data)
+    use_cuda = torch.cuda.is_available()
+
+    if use_cuda:
+        device = 0
+        print(f"Training on GPU: {torch.cuda.get_device_name(0)} (CUDA {torch.version.cuda})")
+    else:
+        device = "cpu"
+        print("[WARNING] CUDA not available; falling back to CPU training (slower).")
+
+    print(f"Dataset config : {data_config}")
+    print(f"Base weights   : {args.model}")
+
+    model = YOLO(args.model)
+    run_name = f"{Path(args.data).stem}_finetune"
+
+    results = model.train(
+        data=data_config,
+        epochs=args.epochs,
+        imgsz=args.imgsz,
+        batch=args.batch,
+        device=device,
+        project="AV_Perception",
+        name=run_name,
+        exist_ok=True,
+        pretrained=True,
+        optimizer="AdamW",
+        lr0=0.01,
+        patience=10,
+        workers=4,
+        amp=use_cuda,
+    )
+
+    print("Training complete.")
+    print(f"Best weights saved at: {results.save_dir}/weights/best.pt")
+
 
 if __name__ == "__main__":
     main()

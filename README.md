@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://img.icons8.com/fluency/96/artificial-intelligence.png" alt="AI Icon" width="80"/>
-  <h1>🚗 Autonomous Vehicle Perception Module</h1>
-  <p><strong>Traffic Intelligence & Object Tracking Prototype</strong></p>
+  <h1>Autonomous Vehicle Perception Dashboard</h1>
+  <p><strong>Traffic Video Detection, Multi-Object Tracking & Analytics Prototype</strong></p>
 
   <p>
     <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-blue.svg" alt="Python Version"/></a>
@@ -12,124 +12,182 @@
   </p>
 </div>
 
-> **Note to Recruiters & Reviewers:** This **Computer Vision Prototype / Demo** explores object detection, multi-object tracking, and traffic analytics using **YOLOv8**, **DeepSORT**, **OpenCV**, and a **Streamlit** dashboard.
+---
+
+## Project Overview
+
+The **Autonomous Vehicle Perception Dashboard** is a computer vision prototype for road-scene video analysis. It combines **YOLOv8** object detection, **DeepSORT** multi-object tracking, **OpenCV** video processing, and a **Streamlit + Plotly** interactive dashboard to inspect traffic scenes, track road users across frames, and export structured analytics.
 
 ---
 
-## 🌟 Overview
-The **Autonomous Vehicle Perception Module** is a **Computer Vision Prototype / Demo** for traffic video analysis. Powered by **YOLOv8**, **DeepSORT**, and **OpenCV** inside a **Streamlit** dashboard, it processes dashcam or traffic footage to visualize object detection, multi-object tracking, and basic traffic analytics.
+## Problem Statement
+
+Analyzing raw dashcam or roadside traffic footage manually does not scale. Extracting useful traffic intelligence requires:
+1. Detecting road-relevant classes (cars, trucks, buses, motorcycles, bicycles, pedestrians, traffic lights, and stop signs) frame-by-frame.
+2. Maintaining consistent object identities across frames under motion and brief occlusions so vehicles are not double-counted.
+3. Summarizing frame-level detections into interpretable trends, congestion periods, occupancy heatmaps, and downloadable logs.
 
 ---
 
-## 🔥 Key Technical Features
+## Features
 
-- **🎯 Multi-Object Tracking:** Detects and tracks cars, trucks, buses, pedestrians, and road objects using YOLOv8 and `deep-sort-realtime` (DeepSORT).
-- **📏 Monocular Distance Approximation:** Geometrically approximates relative distance from bounding-box proportions using a single camera view (rough uncalibrated estimate; not a replacement for LiDAR).
-- **🚨 Proximity Alerts:** Computes bounding-box screen area to trigger UI/video warnings when a vehicle exceeds configurable size thresholds (down to 5% screen area).
-- **🕵️ Privacy Blur Mode (Demo):** Applies OpenCV Gaussian blurring to detected bounding boxes (vehicles and pedestrians) as a visual anonymization demonstration.
-- **🌙 Night Vision Enhancement:** Uses dynamic Gamma Correction algorithms via OpenCV to brighten dark or low-visibility footage.
-- **🔗 Direct YouTube Integration:** Uses `yt-dlp` so users can paste a YouTube link into the UI for download and analysis.
-- **🤖 Automated Traffic Summary:** Generates a textual summary analyzing traffic counts, peak congestion periods, and metrics from Pandas DataFrames.
-- **📥 Processed Video Export:** Downloads the rendered, annotated video (with bounding boxes, trails, and speed/distance overlays) directly from the browser.
+- **Multi-Object Detection & Tracking:** Detects road objects with Ultralytics YOLOv8 and assigns persistent IDs across frames using `deep-sort-realtime` (DeepSORT) with automatic CUDA/CPU selection.
+- **Live Traffic Counters & Annotated Video Export:** Displays per-class counts, unique vehicle counts, and exports annotated `.mp4` output with bounding boxes, track trails, and overlays.
+- **Proximity Warning Heuristic:** Flags large foreground vehicle bounding boxes exceeding 5% of frame area as visual proximity warnings.
+- **Night Vision & Privacy Blur (Demo):** Optional OpenCV gamma correction for dark footage and Gaussian blur over detected vehicles/pedestrians.
+- **Video Upload & YouTube Ingestion:** Supports local `.mp4` / `.avi` / `.mov` uploads as well as direct YouTube URL downloads via `yt-dlp`.
+- **Interactive Analytics & Export:** Builds Pandas DataFrames, Plotly charts (traffic over time, speed trend, class breakdown, density pie chart, spatial occupancy heatmap), and exports CSV logs and JSON summaries.
 
 ---
 
-## 🛠️ Technology Stack
+## Technologies
 
 | Domain | Technology |
 | :--- | :--- |
-| **Object Detection** | Ultralytics YOLOv8 (Pre-trained weights; optional custom weights) |
-| **Object Tracking** | DeepSORT (`deep-sort-realtime`) |
-| **Computer Vision** | OpenCV (cv2) |
-| **Data & Analytics** | Pandas, Plotly Express |
-| **Frontend UI** | Streamlit (Custom CSS) |
+| **Object Detection** | Ultralytics YOLOv8 (`ultralytics`) |
+| **Multi-Object Tracking** | DeepSORT (`deep-sort-realtime`) |
+| **Deep Learning Runtime** | PyTorch & TorchVision (CUDA if available, CPU fallback) |
+| **Computer Vision** | OpenCV (`opencv-python-headless`) |
+| **Analytics & Charts** | Pandas, NumPy, SciPy, Plotly |
+| **Dashboard UI** | Streamlit |
 | **Video Ingestion** | `yt-dlp` |
+| **Testing** | `pytest` & GitHub Actions CI |
 
 ---
 
-## 📂 Project Structure
+## Architecture
 
 ```text
-Autonomous Vehicle Perception Module/
+Video Input (Local Upload / YouTube via yt-dlp)
+    │
+    ▼
+Optional Preprocessing (OpenCV Gamma Correction / Privacy Blur)
+    │
+    ▼
+YOLOv8 Detection (src/yolo_detector.py)
+    │
+    ▼
+DeepSORT Multi-Object Tracking (src/tracker.py — auto CUDA / CPU)
+    │
+    ▼
+Traffic Analytics & Summaries (src/analytics.py — Pandas)
+    │
+    ▼
+Streamlit Dashboard & Plotly Visualizations (app/dashboard.py)
+```
+
+---
+
+## Project Structure
+
+```text
+autonomous-perception-dashboard/
+├── .github/
+│   └── workflows/
+│       └── ci.yml             # GitHub Actions CI (compileall + pytest)
 ├── app/
-│   └── dashboard.py           # Streamlit Web Application & UI
+│   └── dashboard.py           # Streamlit web application
 ├── data/
-│   └── demo/                  # Auto-downloaded YouTube footage
+│   └── demo/                  # Demo / downloaded sample videos
+├── datasets/
+│   └── coco128/               # Ultralytics COCO128 sample (GPL-3.0)
 ├── src/
-│   ├── analytics.py           # Pandas dataframe building and summary text generation
-│   ├── config.py              # Centralized hyperparameters & thresholds
-│   ├── download_youtube.py    # yt-dlp integration script
-│   ├── tracker.py             # DeepSORT class and Speed/Distance Logic
-│   └── yolo_detector.py       # YOLOv8 Inference engine
+│   ├── analytics.py           # DataFrame aggregation, density classification & insights
+│   ├── config.py              # Paths, thresholds, device & model path defaults
+│   ├── download_youtube.py    # yt-dlp helper for YouTube video ingestion
+│   ├── tracker.py             # DeepSORT wrapper (CPU/GPU auto-detect) & speed heuristic
+│   ├── train_yolo.py          # CLI training script (--data coco8.yaml / bdd100k.yaml)
+│   └── yolo_detector.py       # YOLOv8 detector & frame annotation helpers
+├── tests/
+│   ├── test_analytics.py      # Unit tests for analytics aggregation & density logic
+│   └── test_tracker.py        # Unit tests for speed math, CPU/GPU flags & requirements
+├── av_starter.yaml            # Sample custom YAML config
+├── bdd100k.yaml               # Reference BDD100K dataset YAML config
+├── requirements.txt           # Project runtime & testing dependencies
+├── LICENSE                    # MIT License
 └── README.md                  # Project documentation
 ```
 
 ---
 
-## 🧠 Model Training & Datasets
+## Installation (Windows)
 
-The perception pipeline uses **Ultralytics YOLOv8** pre-trained weights by default, while training configuration baselines (`bdd100k.yaml`, `av_starter.yaml`) and training scripts (`src/train_yolo.py`) are included for experimentation:
-- **BDD100K / Custom Training Configs:** Reference YAML configurations are provided for fine-tuning workflows.
-- **COCO128 Sample:** A small sample dataset is included under `datasets/coco128/` for testing and experimentation.
-
-*(Note: Full BDD100K datasets and custom-trained `best.pt` weights are not bundled in this repository. Standard pre-trained YOLOv8 weights are downloaded automatically by Ultralytics if not present locally).*
-
----
-
-## 🚀 Quick Start Guide
-
-### 1. Clone & Environment Setup
-Ensure you have a Python environment (with optional CUDA support for faster inference).
-
-```bash
-# Clone the repository
+```powershell
+# 1. Clone the repository
 git clone https://github.com/Eslammohammedd/autonomous-perception-dashboard.git
 cd autonomous-perception-dashboard
 
-# Install dependencies
+# 2. Create and activate a virtual environment
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# 3. Upgrade pip and install dependencies
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 2. Launch the Dashboard
-Start the Streamlit application:
-```bash
+*(Optional)* If you have an NVIDIA GPU on Windows, install a CUDA-enabled PyTorch build matching your CUDA driver from [pytorch.org](https://pytorch.org/get-started/locally/). On CPU-only machines, both YOLOv8 and DeepSORT automatically fall back to CPU execution.
+
+---
+
+## Usage
+
+### Launch the Streamlit Dashboard
+
+```powershell
 streamlit run app/dashboard.py
 ```
 
-### 3. Usage Instructions
-1. **Upload or Paste:** Drag and drop an `.mp4` file OR paste a YouTube URL into the provided text box.
-2. **Configure (Sidebar):** Adjust `Inference Size`, turn on `Privacy Mode`, or enable `Estimate Distance`.
-3. **Analyze:** Click **🚀 Run Analysis** to view live tracking, proximity alerts, and speed/distance approximations.
-4. **Export & Reports:** Head over to the **📊 Analytics Dashboard** tab to read the summary, view the Density Heatmap, and download the annotated video.
+1. Upload a local video (`.mp4`, `.avi`, `.mov`) or paste a YouTube URL in the **Video Upload** tab.
+2. Adjust confidence threshold, inference resolution, tracking stability (`n_init`), privacy blur, or night vision in the sidebar.
+3. Click **Run Analysis** to process frames and download the annotated MP4 output.
+4. Open the **Analytics Dashboard** tab to explore charts, heatmaps, CSV logs, and JSON insights.
 
----
+### Run YOLOv8 Training (Optional)
 
-## 🧪 Testing
+```powershell
+# Quick smoke test on Ultralytics coco8.yaml (default)
+python src/train_yolo.py
 
-```bash
+# Fine-tune using an explicit dataset YAML (requires local BDD100K dataset files)
+python src/train_yolo.py --data bdd100k.yaml --epochs 50 --batch 16
+```
+
+### Run Unit Tests
+
+```powershell
 python -m pytest tests -q
 ```
 
-The suite covers analytics aggregation and speed-estimation geometry. CI runs it on every push and pull request.
+---
 
-## 📚 Dataset Notes
+## Dataset & Weights
 
-- `datasets/coco128/` is the Ultralytics COCO128 sample provided under GPL-3.0; see `datasets/coco128/LICENSE`.
-- BDD100K and other full datasets are referenced for provenance only and are not committed.
-- Speed and distance estimates are rough approximations without camera calibration.
-
-## 📄 License
-
-MIT — see [LICENSE](LICENSE). The COCO128 sample retains its original GPL-3.0 license.
+- **Default Runtime Weights:** By default, `src/config.py` checks for a locally trained `best.pt` checkpoint under `runs/detect/AV_Perception/AV_Starter_Model-3/weights/best.pt` and automatically falls back to standard pretrained **`yolov8n.pt`** (downloaded on demand by Ultralytics).
+- **Optional Fine-Tuning:** `bdd100k.yaml` and `av_starter.yaml` are reference configurations for custom training via `src/train_yolo.py --data <yaml>`. Full BDD100K datasets and custom weights are not committed to this repository.
+- **Bundled Sample Data:** `datasets/coco128/` is the Ultralytics COCO128 sample included for experimentation under GPL-3.0 (see `datasets/coco128/LICENSE`).
 
 ---
 
-## 👨‍💻 Author & Contact
+## Evaluation & Calibration Limitations
 
-**Eslam Mohammed**
-AI & Computer Vision Engineer
-- 💼 LinkedIn: [Eslam Mohammed](https://www.linkedin.com/in/eslammohammedd/)
-- 🐙 GitHub: [Eslammohammedd](https://github.com/Eslammohammedd)
-- 📧 Email: [eng.eslammohammedd@gmail.com](mailto:eng.eslammohammedd@gmail.com)
+- **Uncalibrated Monocular Speed & Distance:** Speed (`estimate_speed()` in `src/tracker.py`) uses 2D pixel displacement between consecutive track centers divided by a fixed placeholder `px_per_meter` constant, and distance (`~m` overlay in `app/dashboard.py`) uses bounding-box pixel width with an assumed focal length and vehicle width.
+- **Why Estimates Are Approximate:** Without **camera intrinsic calibration**, **camera height/pitch**, and a **perspective/homography transform** (mapping image pixels to ground-plane meters), objects moving diagonally or farther from the camera suffer perspective foreshortening.
+- **Proximity Alerts:** Collision/proximity warnings are simple 2D bounding-box area heuristics (`> 5%` of frame area), not calibrated Time-to-Collision (TTC) or depth sensing.
+- **No Fabricated Benchmarks:** Hardware throughput (FPS) and detection accuracy depend directly on the chosen model weights, input resolution, and GPU/CPU hardware; this repository does not claim fixed FPS or benchmark mAP scores without reproducible evaluation runs.
 
-*Feel free to reach out for collaborations, discussions on Autonomous Systems, or Computer Vision opportunities!*
+---
+
+## Future Improvements
+
+- Add interactive **homography / perspective calibration** (4-point ground-plane mapping) so speed and distance estimates reflect real-world metric coordinates.
+- Support **ByteTrack / BoT-SORT** comparison alongside DeepSORT and evaluate MOTA/IDF1 on labeled traffic sequences.
+- Add **lane/ROI crossing counters** (virtual tripwires) for directional vehicle flow analysis.
+- Add **Streamlit integration tests** and reproducible offline video regression checks in CI.
+
+---
+
+## License & Author
+
+- **License:** MIT — see [LICENSE](LICENSE). The bundled `datasets/coco128/` sample retains its original GPL-3.0 license.
+- **Author:** Eslam Mohammed — [GitHub](https://github.com/Eslammohammedd) | [LinkedIn](https://www.linkedin.com/in/eslammohammedd/) | eng.eslammohammedd@gmail.com

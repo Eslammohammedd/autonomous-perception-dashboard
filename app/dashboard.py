@@ -108,11 +108,11 @@ with st.sidebar:
     st.title("⚙️ Configuration")
 
     st.subheader("Model")
-    
+
     # Custom model path from config
     custom_model = str(config.MODEL_PATH)
     model_options = [custom_model, "yolov8n.pt", "yolov8s.pt", "yolov8m.pt"]
-    
+
     model_choice = st.selectbox(
         "YOLOv8 Weights",
         model_options,
@@ -125,8 +125,13 @@ with st.sidebar:
     st.subheader("Tracking & Analysis")
     use_tracker = st.checkbox("Enable DeepSORT Tracking", value=True)
     show_trails = st.checkbox("Show Track Trails", value=True)
-    show_distance = st.checkbox("📏 Estimate Distance (Meters)", value=True, help="Uses focal length approximation to estimate distance to vehicles.")
+    show_distance = st.checkbox(
+        "📏 Estimate Distance (Approx.)",
+        value=True,
+        help="Uncalibrated monocular pixel-width approximation; requires camera calibration/homography for physical accuracy.",
+    )
     n_init_val = st.slider("Tracking Stability (n_init)", 1, 15, 5, help="Number of frames a vehicle must be seen before confirming it.")
+    st.caption("⚠️ Speed/distance values are uncalibrated pixel-based approximations.")
 
     st.subheader("Processing")
     max_frames = st.number_input("Max Frames to Process", 50, 5000, 300, 50)
@@ -134,8 +139,8 @@ with st.sidebar:
     privacy_mode = st.checkbox("🕵️ Privacy Mode (Blur)", value=False, help="Automatically blurs vehicles and pedestrians to comply with privacy laws (GDPR).")
 
     st.markdown("---")
-    st.caption(f"🖥️  GPU: {config.DEVICE.upper()}")
-    st.caption("RTX 4060 — real-time at 45+ FPS")
+    st.caption(f"🖥️ Compute Device: {config.DEVICE.upper()}")
+    st.caption("Uncalibrated speed & distance estimates are pixel-based approximations.")
 
 
 # ── CUSTOM CSS ────────────────────────────────────────────────
@@ -146,7 +151,7 @@ st.markdown("""
         background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%);
         color: #e0e0e0;
     }
-    
+
     /* Glassmorphism Cards */
     div[data-testid="stMetric"] {
         background: rgba(255, 255, 255, 0.05);
@@ -156,7 +161,7 @@ st.markdown("""
         padding: 15px !important;
         box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
     }
-    
+
     /* Titles & Headers */
     h1, h2, h3 {
         background: linear-gradient(90deg, #00b4d8, #7209b7);
@@ -164,7 +169,7 @@ st.markdown("""
         -webkit-text-fill-color: transparent;
         font-weight: 800;
     }
-    
+
     /* Sidebar styling */
     section[data-testid="stSidebar"] {
         background-color: #0f0f1a;
@@ -194,15 +199,15 @@ tab_upload, tab_analytics, tab_about = st.tabs(
 # ═══════════════════════════════════════════════════════════════
 with tab_upload:
     st.markdown("<br>", unsafe_allow_html=True)
-    
+
     # Hero Section
     st.markdown("""
         <div style='text-align: center; padding: 20px; background: rgba(0, 180, 216, 0.1); border-radius: 15px; border: 1px solid rgba(0, 180, 216, 0.3);'>
             <h2 style='margin-bottom: 5px;'>Upload Your Footage</h2>
-            <p style='color: #a8dadc; font-size: 16px;'>Deploy military-grade object tracking and traffic intelligence in one click.</p>
+            <p style='color: #a8dadc; font-size: 16px;'>Run YOLOv8 object detection, DeepSORT tracking, and traffic analytics in one click.</p>
         </div>
     """, unsafe_allow_html=True)
-    
+
     st.markdown("<br>", unsafe_allow_html=True)
 
     # 3-Step Workflow
@@ -262,6 +267,12 @@ with tab_upload:
 
             # UI placeholders
             st.markdown("### 🎬 Live Processing")
+            if use_tracker or show_distance:
+                st.info(
+                    "ℹ️ **Calibration Notice:** Monocular speed and distance estimates are "
+                    "uncalibrated pixel-based approximations and require camera calibration "
+                    "or homography for physical accuracy."
+                )
             col_vid, col_stats = st.columns([2, 1])
 
             with col_vid:
@@ -281,7 +292,7 @@ with tab_upload:
             progress = st.progress(0, text="Processing…")
 
             frame_logs = []
-            heatmap_data = [] 
+            heatmap_data = []
             frame_idx  = 0
             total_collisions = 0
             t_start    = time.perf_counter()
@@ -336,12 +347,13 @@ with tab_upload:
                 elapsed  = time.perf_counter() - t_start
                 live_fps = (frame_idx + 1) / elapsed if elapsed > 0 else 0.0
                 total_seen = frame_idx   # fallback if no tracker
+                speeds = {}
 
                 # ── Track & Speed & Distance ───────────────────
                 if use_tracker:
                     tracks, total_seen = tracker.update(detections, frame)
                     speeds = estimate_speed(tracker.trails, fps_src)
-                    
+
                     if show_trails:
                         annotated = draw_tracks(frame, tracks, tracker.trails, tracker.class_map, speeds)
                         # Collect points for heatmap
@@ -351,7 +363,7 @@ with tab_upload:
                             heatmap_data.append((cx, cy))
                     else:
                         annotated = detector.annotate(frame, detections)
-                        
+
                     # Draw Distance Estimation
                     if show_distance:
                         for track in tracks:
@@ -361,7 +373,7 @@ with tab_upload:
                             dist_m = (2.0 * 800) / w
                             # Draw yellow text above the bounding box
                             cv2.putText(annotated, f"~{dist_m:.1f}m", (int(x1), int(y1) - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
-                            
+
                 else:
                     annotated = detector.annotate(frame, detections)
 
@@ -381,12 +393,12 @@ with tab_upload:
                     "timestamp_s":    round(frame_idx / fps_src, 3),
                     "counts":         dict(counts),
                     "total_in_frame": sum(counts.values()),
-                    "total_seen":     total_seen, 
+                    "total_seen":     total_seen,
                     "avg_speed_kmh":  round(avg_speed, 1),
                     "fps":            round(live_fps, 1),
                     "inference_ms":   detector.get_inference_speed(results),
                 })
-                
+
                 # Write to export video
                 out_video.write(annotated)
 
@@ -401,7 +413,7 @@ with tab_upload:
                 if frame_idx % 5 == 0:
                     rgb = cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB)
                     frame_placeholder.image(rgb, use_container_width=True)
-                    
+
                     # Update live counters
                     m_total.metric("Total in Frame", sum(counts.values()))
                     m_cars.metric("🚗 Cars", counts.get("car", 0))
@@ -412,7 +424,7 @@ with tab_upload:
                     m_coll.metric("🚨 Collision Warnings", total_collisions)
                     m_fps.metric("⚡ FPS", round(live_fps, 1))
                     m_unique.metric("🔢 Unique Vehicles", total_seen)
-                    
+
                     progress.progress(
                         min(frame_idx / max_frames, 1.0),
                         text=f"Frame {frame_idx}/{max_frames}  |  {live_fps:.1f} FPS"
@@ -468,7 +480,7 @@ with tab_analytics:
         st.stop()
 
     st.subheader("📊 Traffic Summary")
-    
+
     # AI Report
     st.markdown(generate_ai_summary(insights))
     st.markdown("---")
@@ -551,6 +563,10 @@ with tab_analytics:
         height=300
     )
     st.plotly_chart(fig_speed, use_container_width=True)
+    st.caption(
+        "⚠️ Monocular speed estimates are uncalibrated pixel-displacement approximations "
+        "and require camera calibration/homography for physical accuracy."
+    )
 
     # ── Class & Density side-by-side ─────────────────────────
     col_cls, col_dens = st.columns(2)
@@ -585,17 +601,17 @@ with tab_analytics:
             font=dict(color="#e0e0e0"), height=300,
         )
         st.plotly_chart(fig_pie, use_container_width=True)
-        
+
     # ── Heatmap Section ─────────────────────────────────────
     st.markdown("---")
     st.subheader("🗺️ Traffic Occupancy Heatmap")
     hdata = st.session_state.get("heatmap_data", [])
     fshape = st.session_state.get("frame_shape", (720, 1280))
-    
+
     if hdata:
         h_df = pd.DataFrame(hdata, columns=["x", "y"])
         fig_heat = px.density_heatmap(
-            h_df, x="x", y="y", 
+            h_df, x="x", y="y",
             nbinsx=50, nbinsy=50,
             color_continuous_scale="Viridis",
             labels={"x": "Width (px)", "y": "Height (px)"},
@@ -652,36 +668,36 @@ with tab_about:
     ## 🤖 About This System
 
     **Autonomous Vehicle Traffic Intelligence Platform**
-    Built as part of the *Supervised Learning — Spring 2026* portfolio.
+    A computer vision prototype for road-scene detection, multi-object tracking, and traffic analytics.
 
     ### Architecture
     ```
-    Video Input
+    Video Input (Upload / YouTube via yt-dlp)
         │
         ▼
     YOLOv8 Detection  (ultralytics)
         │
         ▼
-    DeepSORT Tracking (deep-sort-realtime)
+    DeepSORT Tracking (deep-sort-realtime, CUDA or CPU fallback)
         │
         ▼
     Analytics Engine  (pandas + plotly)
         │
         ▼
     Streamlit Dashboard  ←  You are here
-        │
-        ▼
-    FastAPI Backend  (api/main.py)
     ```
 
     ### Key Technologies
     | Component | Technology |
     |---|---|
     | Object Detection | YOLOv8 (Ultralytics) |
-    | Multi-Object Tracking | DeepSORT |
-    | GPU | NVIDIA RTX 4060 (CUDA) |
+    | Multi-Object Tracking | DeepSORT (`deep-sort-realtime`) |
+    | Compute | PyTorch (CUDA if available, CPU fallback) |
     | Analytics | Pandas + Plotly |
     | UI | Streamlit |
-    | API | FastAPI + Uvicorn |
-    | Container | Docker |
+    | Video Ingestion | OpenCV + `yt-dlp` |
+
+    ### Calibration & Accuracy Limitations
+    - **Monocular Speed & Distance:** Displayed speed (`km/h`) and distance (`~m`) values are **uncalibrated pixel-based approximations** (fixed placeholder pixel-per-meter / bounding-box width scaling).
+    - **Physical Accuracy:** True metric speed and distance require **camera intrinsic calibration** and **perspective/homography transformation** (or depth/LiDAR sensors) for the specific camera mount.
     """)
