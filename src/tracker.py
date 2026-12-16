@@ -1,5 +1,5 @@
 """
-tracker.py — Multi-Object Vehicle Tracking using ByteTrack / DeepSORT.
+tracker.py — Multi-Object Vehicle Tracking using DeepSORT.
 
 Provides:
   - VehicleTracker   : wraps deep-sort-realtime for per-ID tracking
@@ -14,9 +14,16 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import numpy as np
-import cv2
 from collections import defaultdict, deque
+import cv2
+import numpy as np
+
+try:
+    import torch
+    TORCH_OK = True
+except ImportError:
+    torch = None
+    TORCH_OK = False
 
 try:
     from deep_sort_realtime.deepsort_tracker import DeepSort
@@ -27,6 +34,16 @@ except ImportError:
     print("          Run: pip install deep-sort-realtime")
 
 from src import config
+
+
+def _resolve_use_gpu() -> bool:
+    """Return True only when PyTorch is installed and CUDA is available."""
+    if not TORCH_OK or torch is None:
+        return False
+    try:
+        return bool(torch.cuda.is_available())
+    except Exception:
+        return False
 
 
 # ─────────────────────────────────────────────────────────────
@@ -71,22 +88,29 @@ class VehicleTracker:
                 "Run: pip install deep-sort-realtime"
             )
 
+        self._max_age = max_age
+        self._n_init = n_init
+        self._nn_budget = nn_budget
+        self._max_cosine_distance = max_cosine_distance
+        self._trail_len = trail_len
+
+        use_gpu = _resolve_use_gpu()
         self.tracker = DeepSort(
             max_age=max_age,
             n_init=n_init,
             nn_budget=nn_budget,
             max_cosine_distance=max_cosine_distance,
             embedder="mobilenet",      # lightweight re-ID backbone
-            half=True,                 # FP16 on RTX 4060 for speed
-            embedder_gpu=True,
+            half=use_gpu,              # FP16 only when CUDA is available
+            embedder_gpu=use_gpu,
         )
 
         self.all_ids: set[int]            = set()   # all unique IDs ever seen
         self.trails: dict[int, deque]     = defaultdict(lambda: deque(maxlen=trail_len))
-        self.class_map: dict[int, str]    = {}      # track_id → class_name
-        self._trail_len = trail_len
+        self.class_map: dict[int, str]    = {}      # track_id -> class_name
 
-        print("[VehicleTracker] DeepSORT ready ✅")
+        device_label = "CUDA" if use_gpu else "CPU"
+        print(f"[VehicleTracker] DeepSORT ready ({device_label})")
 
     # ----------------------------------------------------------
     def update(
@@ -138,10 +162,10 @@ class VehicleTracker:
             self.trails[tid].append((cx, cy))
 
             confirmed.append(track)
-        
+
         # Calculate unique count of ONLY vehicles (exclude people)
         vehicle_ids = {
-            tid for tid, cls in self.class_map.items() 
+            tid for tid, cls in self.class_map.items()
             if cls in ["car", "truck", "bus", "motorcycle", "bicycle"]
         }
 
@@ -173,9 +197,15 @@ class VehicleTracker:
         self.all_ids.clear()
         self.trails.clear()
         self.class_map.clear()
+        use_gpu = _resolve_use_gpu()
         self.tracker = DeepSort(
-            max_age=30, n_init=3, nn_budget=100,
-            embedder="mobilenet", half=True, embedder_gpu=True,
+            max_age=self._max_age,
+            n_init=self._n_init,
+            nn_budget=self._nn_budget,
+            max_cosine_distance=self._max_cosine_distance,
+            embedder="mobilenet",
+            half=use_gpu,
+            embedder_gpu=use_gpu,
         )
 
 
@@ -191,13 +221,13 @@ def estimate_speed(
     """
     Approximate speed (km/h) for each tracked ID using pixel displacement.
 
-    Note: This is a rough estimate.  Accurate speed requires camera
-    calibration (homography) or a reference distance in the scene.
+    Note: This is an uncalibrated pixel-based approximation. Physical accuracy
+    requires camera calibration / homography or a known reference distance.
 
     Parameters
     ----------
     trails       : {track_id: deque of (cx, cy) centre-points}
-    fps          : Video frame rate (used to convert frames → seconds)
+    fps          : Video frame rate (used to convert frames -> seconds)
     px_per_meter : Calibration constant (pixels per real-world meter).
                    Default 10 is a placeholder — calibrate for your camera.
 
@@ -243,7 +273,7 @@ def _track_color(tid) -> tuple[int, int, int]:
     except (ValueError, TypeError):
         # Fallback for non-numeric strings
         itid = hash(tid)
-    
+
     return _TRACK_PALETTE[itid % len(_TRACK_PALETTE)]
 
 
@@ -272,11 +302,11 @@ def draw_tracks(
         # Label
         cls_name = class_map.get(tid, "vehicle")
         speed    = speeds.get(tid, 0.0) if speeds else 0.0
-        
+
         label    = f"#{tid} {cls_name}"
         if speed > 0:
             label += f" | {speed} km/h"
-            
+
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
         cv2.rectangle(out, (x1, y1 - th - 6), (x1 + tw + 4, y1), color, -1)
         cv2.putText(out, label, (x1 + 2, y1 - 4),
@@ -305,7 +335,7 @@ if __name__ == "__main__":
     Usage:
         python src/tracker.py
     """
-    from src.yolo_detector import VehicleDetector, run_on_video
+    from src.yolo_detector import VehicleDetector
 
     VIDEO = str(config.DATA_DIR / "demo" / "test_traffic.mp4")
     if not Path(VIDEO).exists():
@@ -342,4 +372,4 @@ if __name__ == "__main__":
     cap.release()
     writer.release()
     print(f"[Test] Tracking done — total unique vehicles: {total_seen}")
-    print(f"[Test] Output saved → {out_path}")
+    print(f"[Test] Output saved -> {out_path}")
