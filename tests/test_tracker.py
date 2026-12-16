@@ -56,7 +56,7 @@ def test_vehicle_tracker_cpu_fallback_flags(monkeypatch):
     monkeypatch.setattr(tracker_mod, "DEEPSORT_OK", True)
     monkeypatch.setattr(tracker_mod, "TORCH_OK", False)
     monkeypatch.setattr(tracker_mod, "torch", None)
-    monkeypatch.setattr(tracker_mod, "DeepSort", FakeDeepSort)
+    monkeypatch.setattr(tracker_mod, "DeepSort", FakeDeepSort, raising=False)
 
     tracker = VehicleTracker()
     tracker.reset()
@@ -78,7 +78,7 @@ def test_vehicle_tracker_cuda_flags(monkeypatch):
     monkeypatch.setattr(tracker_mod, "DEEPSORT_OK", True)
     monkeypatch.setattr(tracker_mod, "TORCH_OK", True)
     monkeypatch.setattr(tracker_mod, "torch", fake_gpu_torch)
-    monkeypatch.setattr(tracker_mod, "DeepSort", FakeDeepSort)
+    monkeypatch.setattr(tracker_mod, "DeepSort", FakeDeepSort, raising=False)
 
     tracker = VehicleTracker()
     tracker.reset()
