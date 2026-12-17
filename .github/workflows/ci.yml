@@ -38,7 +38,11 @@ jobs:
                       errors.append(f"Invalid JSON ({p}): {e}")
               elif suf in {".yaml", ".yml"}:
                   try:
-                      list(yaml.safe_load_all(p.read_text(encoding="utf-8")))
+                      try:
+                          text = p.read_text(encoding="utf-8")
+                      except UnicodeDecodeError:
+                          text = p.read_text(encoding="cp1252")
+                      list(yaml.safe_load_all(text))
                   except Exception as e:
                       errors.append(f"Invalid YAML ({p}): {e}")
 
