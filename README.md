@@ -94,12 +94,11 @@ Streamlit Dashboard & Plotly Visualizations (app/dashboard.py)
 autonomous-perception-dashboard/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml             # GitHub Actions CI (compileall + pytest)
+│       └── ci.yml             # GitHub Actions CI (compileall + hygiene + pytest)
 ├── app/
 │   ├── assets/                # Verified perception screenshot & demo GIF
 │   └── dashboard.py           # Streamlit web application
-├── data/
-│   └── demo/                  # Demo / downloaded sample videos
+├── data/                      # Sample data directory (optional runtime demo/ folder)
 ├── datasets/
 │   └── coco128/               # Ultralytics COCO128 sample (GPL-3.0)
 ├── src/
@@ -182,17 +181,14 @@ python -m pytest tests -q
 
 ## Real Performance Benchmark
 
-Measured from a reproducible end-to-end detection and tracking run on Google Colab:
+Measured from a reproducible **Extended 1,000-Frame Benchmark** on Google Colab:
+- **Hardware:** `NVIDIA L4 GPU (22.5 GB VRAM)`
+- **Resolution & Protocol:** `768x432`, `20` warm-up frames excluded, `1,000` timed frames across 2 licensed videos (`car-detection.mp4` + `person-bicycle-car-detection.mp4`)
 
-| Metric | Measured Result |
-| :--- | :--- |
-| **Hardware** | `NVIDIA L4 GPU (22.5 GB VRAM)` (Google Colab) |
-| **Pipeline** | `YOLOv8n (yolov8n.pt)` + `DeepSORT (VehicleTracker)` |
-| **Video** | `car-detection.mp4` (`768x432`, `100` frames processed) |
-| **Throughput** | **69.36 FPS** |
-| **Mean Latency** | **14.42 ms/frame** |
-| **Peak RAM** | **2,001.57 MB** |
-| **Unique Vehicles Tracked** | `5` |
+| Stage | Avg Throughput | Median Latency | P95 Latency | P99 Latency | Peak VRAM | Process RSS |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Model-Only (`YOLOv8n`)** | **`106.47 FPS`** | **`9.20 ms`** | **`10.81 ms`** | `11.72 ms` | **`421.03 MB`** | — |
+| **Full Pipeline (`YOLOv8n + DeepSORT + Drawing`)** | **`72.02 FPS`** | **`10.32 ms`** | **`25.84 ms`** | `28.55 ms` | **`526.45 MB`** | **`4,542.85 MB`** |
 
 > **Calibration Disclaimer:** Monocular speed and distance estimates remain approximate heuristics without camera intrinsic calibration and a perspective/homography transform.
 
@@ -203,7 +199,7 @@ Measured from a reproducible end-to-end detection and tracking run on Google Col
 - **Uncalibrated Monocular Speed & Distance:** Speed (`estimate_speed()` in `src/tracker.py`) uses 2D pixel displacement between consecutive track centers divided by a fixed placeholder `px_per_meter` constant, and distance (`~m` overlay in `app/dashboard.py`) uses bounding-box pixel width with an assumed focal length and vehicle width.
 - **Why Estimates Are Approximate:** Without **camera intrinsic calibration**, **camera height/pitch**, and a **perspective/homography transform** (mapping image pixels to ground-plane meters), objects moving diagonally or farther from the camera suffer perspective foreshortening.
 - **Proximity Alerts:** Collision/proximity warnings are simple 2D bounding-box area heuristics (`> 5%` of frame area), not calibrated Time-to-Collision (TTC) or depth sensing.
-- **Hardware Dependence:** Hardware throughput (FPS) and detection accuracy depend directly on the chosen model weights, input resolution, and GPU/CPU hardware; the benchmark table above reports the specific `NVIDIA L4` run on `car-detection.mp4` (`768x432`, `100` frames).
+- **Hardware Dependence:** Hardware throughput (FPS) and detection accuracy depend directly on the chosen model weights, input resolution, and GPU/CPU hardware; the benchmark table above reports the specific `NVIDIA L4` 1,000-frame run on `car-detection.mp4` + `person-bicycle-car-detection.mp4` (`768x432`, `20` warm-up frames).
 
 ---
 
