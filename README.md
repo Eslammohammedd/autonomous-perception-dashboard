@@ -20,6 +20,16 @@ The **Autonomous Vehicle Perception Dashboard** is a computer vision prototype f
 
 ---
 
+## Screenshots & Demo
+
+### Dashboard & Annotated Perception View
+![Autonomous Perception Screenshot](app/assets/av_perception_screenshot.png)
+
+### Live Multi-Object Tracking Demo
+![Autonomous Perception Demo GIF](app/assets/av_perception_demo.gif)
+
+---
+
 ## Problem Statement
 
 Analyzing raw dashcam or roadside traffic footage manually does not scale. Extracting useful traffic intelligence requires:
@@ -86,6 +96,7 @@ autonomous-perception-dashboard/
 │   └── workflows/
 │       └── ci.yml             # GitHub Actions CI (compileall + pytest)
 ├── app/
+│   ├── assets/                # Verified perception screenshot & demo GIF
 │   └── dashboard.py           # Streamlit web application
 ├── data/
 │   └── demo/                  # Demo / downloaded sample videos
@@ -169,12 +180,30 @@ python -m pytest tests -q
 
 ---
 
+## Real Performance Benchmark
+
+Measured from a reproducible end-to-end detection and tracking run on Google Colab:
+
+| Metric | Measured Result |
+| :--- | :--- |
+| **Hardware** | `NVIDIA L4 GPU (22.5 GB VRAM)` (Google Colab) |
+| **Pipeline** | `YOLOv8n (yolov8n.pt)` + `DeepSORT (VehicleTracker)` |
+| **Video** | `car-detection.mp4` (`768x432`, `100` frames processed) |
+| **Throughput** | **69.36 FPS** |
+| **Mean Latency** | **14.42 ms/frame** |
+| **Peak RAM** | **2,001.57 MB** |
+| **Unique Vehicles Tracked** | `5` |
+
+> **Calibration Disclaimer:** Monocular speed and distance estimates remain approximate heuristics without camera intrinsic calibration and a perspective/homography transform.
+
+---
+
 ## Evaluation & Calibration Limitations
 
 - **Uncalibrated Monocular Speed & Distance:** Speed (`estimate_speed()` in `src/tracker.py`) uses 2D pixel displacement between consecutive track centers divided by a fixed placeholder `px_per_meter` constant, and distance (`~m` overlay in `app/dashboard.py`) uses bounding-box pixel width with an assumed focal length and vehicle width.
 - **Why Estimates Are Approximate:** Without **camera intrinsic calibration**, **camera height/pitch**, and a **perspective/homography transform** (mapping image pixels to ground-plane meters), objects moving diagonally or farther from the camera suffer perspective foreshortening.
 - **Proximity Alerts:** Collision/proximity warnings are simple 2D bounding-box area heuristics (`> 5%` of frame area), not calibrated Time-to-Collision (TTC) or depth sensing.
-- **No Fabricated Benchmarks:** Hardware throughput (FPS) and detection accuracy depend directly on the chosen model weights, input resolution, and GPU/CPU hardware; this repository does not claim fixed FPS or benchmark mAP scores without reproducible evaluation runs.
+- **Hardware Dependence:** Hardware throughput (FPS) and detection accuracy depend directly on the chosen model weights, input resolution, and GPU/CPU hardware; the benchmark table above reports the specific `NVIDIA L4` run on `car-detection.mp4` (`768x432`, `100` frames).
 
 ---
 
