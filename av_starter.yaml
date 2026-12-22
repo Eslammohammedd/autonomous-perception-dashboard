@@ -1,9 +1,12 @@
+# Smoke-test dataset configuration (COCO128 subset only).
+# Note: For real fine-tuning and held-out evaluation, use the scene-clustered
+# KITTI 2D 70/15/15 training pipeline documented in README.md.
 
-path: C:\Users\eslam\OneDrive\Desktop\programming\por\Supervised Learning — Spring 2026\datasets\coco128 # dataset root dir
-train: images/train2017 # train images
-val: images/train2017 # val images
+path: ./datasets/coco128  # relative dataset root directory
+train: images/train2017   # smoke-test images (COCO128 single 128-image split)
+val: images/train2017     # smoke-test validation only (not a held-out test set)
 
-# Classes
+# COCO subset classes relevant to traffic scenes
 names:
   0: person
   1: bicycle
@@ -13,6 +16,7 @@ names:
   5: bus
   6: train
   7: truck
+  8: boat
   9: traffic light
   10: fire hydrant
   11: stop sign
