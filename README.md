@@ -171,6 +171,15 @@ python -m pytest tests -q
 
 ---
 
+## Environment Variables (Optional Integrations)
+
+The core local YOLOv8 + DeepSORT KITTI pipeline runs without any external API keys. Optional integrations read credentials exclusively from environment variables (see [`.env.example`](.env.example); never commit `.env`):
+
+- `HF_TOKEN` (optional): Read-only Hugging Face token used by `streamlit_app.py` to download private fine-tuned KITTI weights.
+- `ROBOFLOW_API_KEY` (optional): Required only when running the standalone `src/multi_perception.py` Roboflow script.
+
+---
+
 ## Dataset & Weights
 
 - **Default Runtime Weights:** By default, `src/config.py` checks for a locally trained `best.pt` checkpoint under `runs/detect/AV_Perception/AV_Starter_Model-3/weights/best.pt` and automatically falls back to standard pretrained **`yolov8n.pt`** (downloaded on demand by Ultralytics).
