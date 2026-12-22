@@ -40,3 +40,5 @@ pytest>=8.0.0,<9.0.0
 # Notebook
 jupyter>=1.0.0
 ipywidgets>=8.0.0
+
+huggingface-hub>=0.23.0
