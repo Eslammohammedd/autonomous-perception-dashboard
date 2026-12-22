@@ -62,6 +62,8 @@ htmlcov/
 
 # Local secrets
 .env
+.env.*
+!.env.example
 
 # OS / editors
 Thumbs.db

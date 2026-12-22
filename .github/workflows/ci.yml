@@ -60,5 +60,35 @@ jobs:
               sys.exit(1)
           print("Repo hygiene check passed.")
           EOF
+      - name: Secret scan (redacted)
+        run: |
+          python - << 'EOF'
+          import pathlib, re, sys
+
+          root = pathlib.Path(".")
+          patterns = [
+              ("hardcoded-api-key", re.compile(r"""(?i)\b(?:api_key|roboflow_api_key|hf_token|secret_key)\s*=\s*['"]([A-Za-z0-9_\-]{12,})['"]""")),
+              ("hf-token", re.compile(r"\bhf_[A-Za-z0-9]{20,}\b")),
+              ("github-token", re.compile(r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")),
+              ("openai-key", re.compile(r"\bsk-[A-Za-z0-9]{20,}\b")),
+              ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z\-_]{20,}\b")),
+          ]
+          skip_dirs = {".git", "__pycache__", ".pytest_cache", "tests"}
+          findings = []
+          for p in sorted(root.rglob("*")):
+              if not p.is_file() or any(part in skip_dirs for part in p.parts):
+                  continue
+              if p.suffix.lower() not in {".py", ".yml", ".yaml", ".json", ".toml", ".md", ".txt", ".sh", ".env"}:
+                  continue
+              text = p.read_text(encoding="utf-8", errors="ignore")
+              for lineno, line in enumerate(text.splitlines(), start=1):
+                  for rule, rx in patterns:
+                      if rx.search(line):
+                          findings.append(f"{p}:{lineno} [{rule}] (value redacted)")
+          if findings:
+              print("\n".join(findings), file=sys.stderr)
+              sys.exit(1)
+          print("Redacted secret scan passed (0 findings).")
+          EOF
       - name: Run tests
         run: python -m pytest tests -q
