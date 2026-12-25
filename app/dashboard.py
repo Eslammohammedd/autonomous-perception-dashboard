@@ -136,7 +136,7 @@ with st.sidebar:
     st.subheader("Processing")
     max_frames = st.number_input("Max Frames to Process", 50, 5000, 300, 50)
     night_vision = st.checkbox("🌙 Night Vision Enhancement", value=False, help="Uses Gamma Correction to brighten and clarify dark/foggy videos before processing.")
-    privacy_mode = st.checkbox("🕵️ Privacy Mode (Blur)", value=False, help="Automatically blurs vehicles and pedestrians to comply with privacy laws (GDPR).")
+    privacy_mode = st.checkbox("🕵️ Privacy Mode (Blur)", value=False, help="Applies Gaussian blurring to detected faces, license plates, and selected regions.")
 
     st.markdown("---")
     st.caption(f"🖥️ Compute Device: {config.DEVICE.upper()}")

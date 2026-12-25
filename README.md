@@ -224,7 +224,7 @@ Protocol: `20` warm-up frames excluded, `1,000` measured frames on `NVIDIA L4 GP
 - **Uncalibrated Monocular Speed & Distance:** Speed (`estimate_speed()` in `src/tracker.py`) uses 2D pixel displacement between consecutive track centers divided by a fixed placeholder `px_per_meter` constant, and distance (`~m` overlay in `app/dashboard.py`) uses bounding-box pixel width with an assumed focal length and vehicle width.
 - **Why Estimates Are Approximate:** Without **camera intrinsic calibration**, **camera height/pitch**, and a **perspective/homography transform** (mapping image pixels to ground-plane meters), objects moving diagonally or farther from the camera suffer perspective foreshortening.
 - **Proximity Alerts:** Collision/proximity warnings are simple 2D bounding-box area heuristics (`> 5%` of frame area), not calibrated Time-to-Collision (TTC) or depth sensing.
-- **Hardware Dependence:** Hardware throughput (FPS) and detection accuracy depend directly on the chosen model weights, input resolution, and GPU/CPU hardware; the benchmark table above reports the specific `NVIDIA L4` 1,000-frame run on `car-detection.mp4` + `person-bicycle-car-detection.mp4` (`768x432`, `20` warm-up frames).
+- **Hardware Dependence:** Hardware throughput (FPS) and object detection performance depend directly on the chosen model weights, input resolution, and GPU/CPU hardware; the benchmark table above reports the specific `NVIDIA L4` 1,000-frame run on `car-detection.mp4` + `person-bicycle-car-detection.mp4` (`768x432`, `20` warm-up frames).
 
 ---
 
