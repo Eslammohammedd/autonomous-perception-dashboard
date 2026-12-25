@@ -68,3 +68,7 @@ htmlcov/
 # OS / editors
 Thumbs.db
 desktop.ini
+
+# Experimental React frontend build artifacts
+frontend/node_modules/
+frontend/dist/
