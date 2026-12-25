@@ -1,11 +1,10 @@
 """
-Streamlit Live Application — Autonomous Perception Dashboard
+Autonomous Perception Dashboard — ADAS Computer Vision Console (UI Redesign v2)
 Fine-Tuned KITTI 4-Class YOLOv8n (Car, Truck, Pedestrian, Cyclist).
 
 Delegates frame validation, KITTI 4-class filtering, bounding-box clamping,
 telemetry summarization, and CSV row export directly to ``src.perception_pipeline``.
-Loads verified inference-only weights from private Hugging Face Model Repo via
-``st.secrets["HF_TOKEN"]`` or environment variable ``HF_TOKEN``.
+Clearly separates live CPU measurements from historical NVIDIA L4 GPU benchmarks.
 """
 from __future__ import annotations
 
@@ -15,7 +14,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import List, Tuple
 
 import cv2
 import numpy as np
@@ -39,10 +38,49 @@ EXPECTED_SHA256 = "1ac5e5505da9ceceda6db72efa6bd17808d779b3395b53649b402f571d122
 MAX_UPLOAD_MB = 10
 
 st.set_page_config(
-    page_title="Autonomous Perception | Fine-Tuned KITTI YOLOv8n",
-    page_icon="🚗",
+    page_title="Autonomous Perception | KITTI YOLOv8n Console",
     layout="wide",
 )
+
+ADAS_CSS = """
+<style>
+  .stApp { background-color: #0B1120; color: #F8FAFC; }
+  h1, h2, h3 { color: #F8FAFC !important; font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: -0.02em; }
+  p, li, label, span { color: #CBD5E1; }
+  div[data-testid="stMetric"] {
+    background: #111827;
+    border: 1px solid #1F2937;
+    border-top: 3px solid #06B6D4;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  div[data-testid="stMetricValue"] { color: #F8FAFC !important; font-weight: 700; }
+  div[data-testid="stMetricLabel"] { color: #94A3B8 !important; font-weight: 600; }
+  .adas-note {
+    background: #111827;
+    border: 1px solid #1F2937;
+    border-left: 4px solid #06B6D4;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+  }
+  .stButton > button[kind="primary"] {
+    background-color: #0891B2;
+    border-color: #0891B2;
+    color: #FFFFFF !important;
+    font-weight: 600;
+  }
+  .stButton > button[kind="primary"] * { color: #FFFFFF !important; }
+  div[data-testid="stAlert"] {
+    background-color: #1E293B !important;
+    border: 1px solid #334155 !important;
+    border-left: 4px solid #38BDF8 !important;
+  }
+  div[data-testid="stAlert"] p, div[data-testid="stAlert"] span, div[data-testid="stAlert"] strong, div[data-testid="stAlert"] code {
+    color: #F8FAFC !important;
+  }
+</style>
+"""
 
 
 def _sha256_file(path: str) -> str:
@@ -63,28 +101,18 @@ def _get_hf_token() -> str | None:
     return token or None
 
 
-@st.cache_resource(show_spinner="Downloading & verifying KITTI YOLOv8n weights from private Hugging Face repo...")
+@st.cache_resource(show_spinner="Downloading and verifying KITTI YOLOv8n weights...")
 def load_verified_yolo() -> Tuple[object, str]:
     from ultralytics import YOLO
 
     token = _get_hf_token()
     if not token:
-        raise RuntimeError(
-            "HF_TOKEN is not configured. Add a Fine-Grained Read-Only Hugging Face token "
-            "to Streamlit Secrets (`HF_TOKEN`) to load the private KITTI YOLOv8n weights."
-        )
-    local_path = hf_hub_download(
-        repo_id=HF_REPO_ID,
-        filename=HF_FILENAME,
-        token=token,
-    )
+        raise RuntimeError("HF_TOKEN is not configured.")
+    local_path = hf_hub_download(repo_id=HF_REPO_ID, filename=HF_FILENAME, token=token)
     actual_sha = _sha256_file(local_path)
     if actual_sha != EXPECTED_SHA256:
-        raise RuntimeError(
-            f"SHA-256 integrity mismatch for {HF_FILENAME}: expected {EXPECTED_SHA256[:12]}..., got {actual_sha[:12]}..."
-        )
-    model = YOLO(local_path)
-    return model, actual_sha
+        raise RuntimeError("SHA-256 integrity mismatch for KITTI YOLOv8n checkpoint.")
+    return YOLO(local_path), actual_sha
 
 
 def make_sample_road_scene() -> Image.Image:
@@ -119,39 +147,41 @@ def extract_pipeline_detections(
 
 
 def render_app() -> None:
+    st.markdown(ADAS_CSS, unsafe_allow_html=True)
+
     st.title("Autonomous Perception Dashboard — Fine-Tuned KITTI YOLOv8n")
-    st.info(
-        "**Hardware & Benchmark Note:** Free-tier Streamlit Cloud runs on **CPU** (~150–250 ms/frame). "
-        "On **NVIDIA L4 GPU**, the same fine-tuned KITTI 4-class YOLOv8n checkpoint achieves **104.47 FPS** "
-        "(9.43 ms median latency) and **0.7845 mAP@50 (+148.6%)** on 952 held-out KITTI test images."
+    st.markdown(
+        '<div class="adas-note">'
+        "<strong>Runtime vs. Historical Benchmark Distinction:</strong> "
+        "Live web inference executes on <strong>CPU</strong> (~150–250 ms/frame). "
+        "Historical <strong>NVIDIA L4 GPU</strong> evaluation on 952 held-out KITTI test images achieved "
+        "<strong>104.47 FPS</strong> (9.43 ms median model latency) and <strong>0.7845 mAP@50</strong> (+148.6% over baseline)."
+        "</div>",
+        unsafe_allow_html=True,
     )
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("KITTI mAP@50", "0.7845 (+148.6%)")
+    c1.metric("KITTI mAP@50 (Held-Out)", "0.7845 (+148.6%)")
     c2.metric("KITTI mAP@50-95", "0.5213 (+219.3%)")
     c3.metric("KITTI F1 Score", "0.7733")
-    c4.metric("L4 GPU Model-Only", "104.47 FPS")
-
-    st.markdown(
-        "[GitHub Repository](https://github.com/Eslammohammedd/autonomous-perception-dashboard) · "
-        "[Case Study & Portfolio](https://eslammohammedd.github.io/portfolio/projects/autonomous-perception.html)"
-    )
+    c4.metric("Historical L4 GPU Speed", "104.47 FPS")
 
     model = None
     try:
         model, verified_sha = load_verified_yolo()
-        st.success(f"Verified KITTI YOLOv8n weights loaded on CPU (`SHA-256: {verified_sha[:12]}...`).")
+        st.success(f"Verified KITTI YOLOv8n checkpoint loaded on CPU (SHA-256: `{verified_sha[:12]}...`).")
     except Exception:
         st.error(
             "Model weights are not configured in this session. Configure a valid read-only "
             "`HF_TOKEN` in Streamlit Secrets to enable live KITTI YOLOv8n detection."
         )
         st.info(
-            "Detection is disabled until verified KITTI YOLOv8n weights are loaded (no fake boxes are ever rendered). "
+            "Detection is disabled until verified KITTI YOLOv8n weights are loaded (no fake bounding boxes or fabricated FPS are rendered). "
             "Controls, class filters, and input validation remain inspectable below."
         )
 
-    ctrl1, ctrl2 = st.columns([1, 2])
+    st.divider()
+    ctrl1, ctrl2 = st.columns([1, 2], gap="large")
     conf = ctrl1.slider("Detection Confidence Threshold", min_value=0.10, max_value=0.85, value=0.30, step=0.05)
     selected_classes = ctrl2.multiselect(
         "Active KITTI 4-Class Filter",
@@ -159,11 +189,15 @@ def render_app() -> None:
         default=list(KITTI_4_CLASS_MAP.values()),
     )
 
-    tab_img, tab_vid = st.tabs(["Image Detection (CPU)", "Short Video Detection (CPU)"])
+    tab_img, tab_vid, tab_info = st.tabs(["Image Detection (CPU)", "Short Video Clip (CPU)", "Model & Dataset Provenance"])
 
     with tab_img:
         sample_file = Path("app/assets/kitti_sample_test.webp")
-        src_mode = st.radio("Image source", ["Built-in Sample Scene", f"Upload Road Image (<= {MAX_UPLOAD_MB} MB)"], horizontal=True)
+        src_mode = st.radio(
+            "Image input source",
+            ["Built-in Sample Scene", f"Upload Road Image (<= {MAX_UPLOAD_MB} MB)"],
+            horizontal=True,
+        )
         pil_img: Image.Image | None = None
         if src_mode == "Built-in Sample Scene":
             pil_img = Image.open(sample_file).convert("RGB") if sample_file.exists() else make_sample_road_scene()
@@ -194,9 +228,14 @@ def render_app() -> None:
             plotted_rgb = cv2.cvtColor(results[0].plot(), cv2.COLOR_BGR2RGB)
             st.image(
                 plotted_rgb,
-                caption=f"KITTI YOLOv8n Detections ({summary['total_objects']} objects · {summary['latency_ms']} ms · {summary['estimated_fps']} CPU FPS)",
+                caption=f"Live CPU Detection ({summary['total_objects']} objects · {summary['latency_ms']} ms · {summary['estimated_fps']} CPU FPS)",
                 use_container_width=True,
             )
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Detected Objects", str(summary["total_objects"]))
+            m2.metric("Measured CPU Latency", f"{summary['latency_ms']} ms")
+            m3.metric("Measured CPU Throughput", f"{summary['estimated_fps']} FPS")
 
             counts_df = pd.DataFrame(
                 {"Class": list(summary["class_counts"].keys()), "Count": list(summary["class_counts"].values())}
@@ -214,7 +253,7 @@ def render_app() -> None:
                     mime="text/csv",
                 )
             else:
-                st.info("No objects passed the current confidence and class filters.")
+                st.info("No objects passed the active confidence and class filters.")
 
     with tab_vid:
         st.caption(f"Processes up to 25 frames from an uploaded MP4/WebM clip (<= {MAX_UPLOAD_MB} MB) in temporary memory.")
@@ -250,6 +289,15 @@ def render_app() -> None:
                     st.write("**Cumulative Validated Detections:**", summary["class_counts"])
                 else:
                     st.error("Could not decode video frames.")
+
+    with tab_info:
+        st.markdown(
+            "- **Dataset:** KITTI 2D Object Detection (CC BY-NC-SA 3.0), 6,354 images split into 4,447 train / 955 validation / 952 held-out test.\n"
+            "- **Classes:** `0: car`, `1: truck`, `2: pedestrian`, `3: cyclist`.\n"
+            "- **Tracking:** DeepSORT multi-object tracker is implemented in `src/tracker.py` for offline video pipelines.\n"
+            "- **Links:** [GitHub Repository](https://github.com/Eslammohammedd/autonomous-perception-dashboard) | "
+            "[Case Study](https://eslammohammedd.github.io/portfolio/projects/autonomous-perception.html)"
+        )
 
 
 if __name__ == "__main__":
