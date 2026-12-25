@@ -141,8 +141,11 @@ def render_app() -> None:
     try:
         model, verified_sha = load_verified_yolo()
         st.success(f"Verified KITTI YOLOv8n weights loaded on CPU (`SHA-256: {verified_sha[:12]}...`).")
-    except Exception as exc:
-        st.error(f"Model weights unavailable in this session: {exc}")
+    except Exception:
+        st.error(
+            "Model weights are not configured in this session. Configure a valid read-only "
+            "`HF_TOKEN` in Streamlit Secrets to enable live KITTI YOLOv8n detection."
+        )
         st.info(
             "Detection is disabled until verified KITTI YOLOv8n weights are loaded (no fake boxes are ever rendered). "
             "Controls, class filters, and input validation remain inspectable below."
