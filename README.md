@@ -188,17 +188,33 @@ The core local YOLOv8 + DeepSORT KITTI pipeline runs without any external API ke
 
 ---
 
-## Real Performance Benchmark
+## Real Performance Benchmark & KITTI Fine-Tuning
 
-Measured from a reproducible **Extended 1,000-Frame Benchmark** on Google Colab:
-- **Hardware:** `NVIDIA L4 GPU (22.5 GB VRAM)`
-- **Resolution & Protocol:** `768x432`, `20` warm-up frames excluded, `1,000` timed frames across 2 licensed videos (`car-detection.mp4` + `person-bicycle-car-detection.mp4`)
+> **Portfolio & Case Study:** [Eslam Mohammed Portfolio](https://eslammohammedd.github.io/portfolio/) · [Autonomous Perception Case Study](https://eslammohammedd.github.io/portfolio/projects/autonomous-perception.html)
 
-| Stage | Avg Throughput | Median Latency | P95 Latency | P99 Latency | Peak VRAM | Process RSS |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Model-Only (`YOLOv8n`)** | **`106.47 FPS`** | **`9.20 ms`** | **`10.81 ms`** | `11.72 ms` | **`421.03 MB`** | — |
-| **Full Pipeline (`YOLOv8n + DeepSORT + Drawing`)** | **`72.02 FPS`** | **`10.32 ms`** | **`25.84 ms`** | `28.55 ms` | **`526.45 MB`** | **`4,542.85 MB`** |
+### 1. Held-Out KITTI 4-Class Detection Results (`952` Test Images, `5,439` Instances)
+- **Dataset & License:** KITTI 2D Object Detection (`CC BY-NC-SA 3.0`), `6,354` clean images (`tram`/`misc` excluded) mapped to 4 classes (`car`, `truck`, `pedestrian`, `cyclist`).
+- **Scene-Overlap Control:** Visual-embedding connected-component clustering (`cosine sim > 0.985` → `5,524` scene clusters) split stratified `70/15/15` (`4,447` train / `955` val / `952` held-out test).
+- **Training Setup:** `yolov8n.pt`, `25` epochs, `batch=32`, `imgsz=640`, `AMP=True`, `NVIDIA L4 GPU (22.5 GB VRAM)`.
 
+| Model (Same `952` Held-Out KITTI Test Images) | Precision | Recall | F1 (Harmonic Mean of Mean P/R) | Macro-F1 (Arithmetic Mean) | mAP50 | mAP50-95 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Baseline Pretrained COCO (`yolov8n.pt`)** | `0.3839` | `0.3690` | `0.3763` | `0.3742` | `0.3155` | `0.1633` |
+| **Fine-Tuned KITTI 4-Class (`best.pt`)** | **`0.8461`** | **`0.7120`** | **`0.7733`** | **`0.7692`** | **`0.7845` (+148.6%)** | **`0.5213` (+219.3%)** |
+
+- **Per-Class Fine-Tuned `mAP50`:** `car: 0.9348` (baseline `0.7105`), `truck: 0.8549` (baseline `0.2073`), `cyclist: 0.7334` (baseline `0.0216` — note: COCO lacks a combined rider+bicycle `cyclist` class), `pedestrian: 0.6147` (baseline `0.3229`).
+
+### 2. Throughput & Latency Benchmark (`1,000` Video Frames, `768×432`, `NVIDIA L4 GPU`)
+Protocol: `20` warm-up frames excluded, `1,000` measured frames on `NVIDIA L4 GPU`.
+
+| Pipeline Mode | Avg Throughput | Median Latency | P95 Latency | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **Fine-Tuned KITTI Detection Only (`YOLOv8n`)** | **`102.61 FPS`** | — | — | `104.47 FPS` (`9.43 ms` median) on `952` single-image `640px` KITTI test batch-1 |
+| **Fine-Tuned KITTI Detection + DeepSORT Tracking** | **`39.60 FPS`** | **`24.83 ms`** | **`32.54 ms`** | Tracking throughput only (`MOTA`/`IDF1`/`HOTA` not measured; no GT tracking IDs) |
+| **CPU Inference (Streamlit Community Cloud Free Tier)** | `~4–6 FPS` | `~150–250 ms` | — | Lightweight CPU demo mode |
+
+> **Historical Pretrained COCO Benchmark (Separate Conditions):** An earlier pretrained COCO `yolov8n.pt` 1,000-frame benchmark measured `106.47 FPS` (model-only) and `72.02 FPS` (full pipeline) under different detection density; those numbers apply only to the legacy pretrained COCO weights and not to the fine-tuned KITTI model above.
+>
 > **Calibration Disclaimer:** Monocular speed and distance estimates remain approximate heuristics without camera intrinsic calibration and a perspective/homography transform.
 
 ---
