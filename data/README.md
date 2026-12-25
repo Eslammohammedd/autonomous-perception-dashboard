@@ -1,42 +1,20 @@
-# Dataset — Autonomous Vehicle Perception Module
+# Dataset Acquisition & Split Policy — KITTI 2D Object Detection (4-Class Subset)
 
-## CIFAR-10 (Auto-Downloads)
+## Official Metadata
+- **Dataset:** KITTI 2D Object Detection (Ultralytics `kitti.yaml` / `kitti.zip`)
+- **Original Provider:** Karlsruhe Institute of Technology (KIT) & Toyota Technological Institute at Chicago
+- **Official URL:** https://www.cvlibs.net/datasets/kitti/eval_object.php?obj_benchmark=2d
+- **License:** CC BY-NC-SA 3.0 (non-commercial research and educational use)
+- **Target Classes (4):** `0 = car`, `1 = truck`, `2 = pedestrian`, `3 = cyclist` (tram/misc excluded)
 
-CIFAR-10 is automatically downloaded by torchvision when `USE_DEMO = False`.
-No manual steps needed — the download happens inside the notebook.
+## Scene-Clustered Split Counts (6,354 Clean Images)
+- **Training:** 4,447 images (22,331 boxes)
+- **Validation:** 955 images (5,730 boxes)
+- **Held-Out Test:** 952 images (5,439 boxes)
 
-```python
-from torchvision import datasets
-datasets.CIFAR10(root="./data/raw", download=True)
-```
+## Acquisition
+Raw KITTI archives are not committed to GitHub. Download via Ultralytics (`kitti.yaml`) or the official KITTI portal into a local `data/` directory ignored by Git, then validate annotations with `src/data_validation.py`.
 
-**Size:** ~170 MB | **Images:** 60,000 (32×32 RGB) | **Classes:** 10
-
----
-
-## Demo Mode (Default)
-
-With `USE_DEMO = True` (the default), no download is needed.
-Synthetic images with class-specific color patterns and geometric shapes
-are generated programmatically — the full pipeline works immediately.
-
----
-
-## Real AV Datasets (Future Work — Phase 3)
-
-For production AV systems, consider:
-
-| Dataset | Size | Task |
-|---------|------|------|
-| [BDD100K](https://bdd-data.berkeley.edu/) | 100K videos | Detection + Segmentation |
-| [KITTI](http://www.cvlibs.net/datasets/kitti/) | ~15K images | 3D detection |
-| [nuScenes](https://www.nuscenes.org/) | 40K samples | Multi-modal |
-| [German Traffic Sign Dataset](https://benchmark.ini.rub.de/gtsrb_news.html) | 50K images | Sign classification |
-
-These require domain-specific annotation tools and hardware beyond the scope of this course project.
-
----
-
-## COCO128 Sample
-
-`datasets/coco128/` contains the Ultralytics COCO128 sample dataset, used here as a small YOLO-format example. It is redistributed under GPL-3.0; its license and attribution are in `datasets/coco128/LICENSE` and `datasets/coco128/README.txt`.
+## Known Limitations
+- Scene clustering reduces near-duplicate frames across splits (max cross-split cosine similarity <= 0.9849), though complete driving-sequence independence is not claimed without official sequence IDs.
+- Tracking benchmarks (`102.61 FPS` detection / `39.60 FPS` with DeepSORT on NVIDIA L4) measure runtime throughput only; MOTA/IDF1 are not reported due to lack of ground-truth tracking IDs.
