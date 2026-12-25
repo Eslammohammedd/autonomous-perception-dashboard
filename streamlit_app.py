@@ -77,7 +77,7 @@ ADAS_CSS = """
     border-left: 4px solid #38BDF8 !important;
   }
   div[data-testid="stAlert"] p, div[data-testid="stAlert"] span, div[data-testid="stAlert"] strong, div[data-testid="stAlert"] code {
-    color: #F8FAFC !important;
+    color: #0F172A !important;
   }
 </style>
 """
