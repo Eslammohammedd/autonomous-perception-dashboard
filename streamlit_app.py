@@ -27,6 +27,7 @@ from src.perception_pipeline import (
     Detection,
     detections_to_csv_rows,
     filter_and_format_detections,
+    render_detections_on_frame,
     summarize_detections,
     validate_frame,
 )
@@ -146,15 +147,14 @@ def render_app() -> None:
                 "in Streamlit Secrets to run live detection. No fake bounding boxes or fabricated latency are displayed."
             )
 
-        sample_file = Path("app/assets/kitti_sample_test.webp")
         src_mode = st.radio(
             "Input Source",
-            ["Built-in KITTI Sample", f"Upload Road Image (<= {MAX_UPLOAD_MB} MB)"],
+            ["Clean Unannotated Synthetic Road Scene", f"Upload Road Image (<= {MAX_UPLOAD_MB} MB)"],
             horizontal=True,
         )
         pil_img: Image.Image | None = None
-        if src_mode == "Built-in KITTI Sample":
-            pil_img = Image.open(sample_file).convert("RGB") if sample_file.exists() else make_sample_road_scene()
+        if src_mode == "Clean Unannotated Synthetic Road Scene":
+            pil_img = make_sample_road_scene()
         else:
             up = st.file_uploader("Upload road/traffic image (in-memory only)", type=["png", "jpg", "jpeg", "webp"])
             if up is not None:
@@ -180,8 +180,8 @@ def render_app() -> None:
             summary = summarize_detections(detections, latency_ms)
             avg_conf = float(np.mean([d.confidence for d in detections])) if detections else 0.0
 
-            plotted_rgb = cv2.cvtColor(results[0].plot(), cv2.COLOR_BGR2RGB)
-            st.image(plotted_rgb, caption=f"Annotated Canvas ({summary['total_objects']} detections)", use_container_width=True)
+            plotted_rgb, rendered_count = render_detections_on_frame(frame_rgb, detections)
+            st.image(plotted_rgb, caption=f"Annotated Canvas ({rendered_count} filtered detections)", use_container_width=True)
 
             m1, m2, m3, m4 = st.columns(4)
             m1.metric("Detections", str(summary["total_objects"]))
@@ -233,8 +233,9 @@ def render_app() -> None:
                             break
                         frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
                         res = model.predict(frame_bgr, conf=conf, device="cpu", verbose=False)
-                        all_detections.extend(extract_pipeline_detections(res[0], frame_rgb, conf, selected_classes))
-                        last_rgb = cv2.cvtColor(res[0].plot(), cv2.COLOR_BGR2RGB)
+                        frame_dets = extract_pipeline_detections(res[0], frame_rgb, conf, selected_classes)
+                        all_detections.extend(frame_dets)
+                        last_rgb, _ = render_detections_on_frame(frame_rgb, frame_dets)
                         frames_done += 1
                     cap.release()
                     elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -259,6 +260,11 @@ def render_app() -> None:
             "- **Links:** [GitHub](https://github.com/Eslammohammedd/autonomous-perception-dashboard) | "
             "[Case Study](https://eslammohammedd.github.io/portfolio/projects/autonomous-perception.html)"
         )
+        hist_example = Path("app/assets/kitti_sample_test.webp")
+        if hist_example.exists():
+            st.subheader("Precomputed Example — Historical GPU Inference")
+            st.caption("Static historical output captured during NVIDIA L4 KITTI evaluation (not generated during this live session).")
+            st.image(str(hist_example), caption="Precomputed Example — Historical GPU Inference (KITTI Held-Out Frame)", use_container_width=True)
 
 
 if __name__ == "__main__":

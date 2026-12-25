@@ -114,3 +114,37 @@ def summarize_detections(detections: Sequence[Detection], latency_ms: float) -> 
 def detections_to_csv_rows(detections: Sequence[Detection]) -> List[Dict[str, Any]]:
     """Convert detections to flat dictionaries suitable for DataFrame or CSV export."""
     return [asdict(d) for d in detections]
+
+
+CLASS_RGB_COLORS: Dict[str, Tuple[int, int, int]] = {
+    "car": (6, 182, 212),
+    "truck": (245, 158, 11),
+    "pedestrian": (239, 68, 68),
+    "cyclist": (34, 197, 94),
+}
+
+
+def render_detections_on_frame(
+    frame_rgb: np.ndarray,
+    detections: Sequence[Detection],
+) -> Tuple[np.ndarray, int]:
+    """Render ONLY the validated, filtered ``detections`` onto a copy of ``frame_rgb``.
+
+    Guarantees that the rendered bounding-box count matches ``len(detections)`` and
+    respects active confidence and class filters identically across image and video views.
+    """
+    import cv2
+
+    validate_frame(frame_rgb)
+    canvas = np.ascontiguousarray(frame_rgb.copy())
+    rendered = 0
+    for det in detections:
+        color = CLASS_RGB_COLORS.get(det.label, (56, 189, 248))
+        pt1 = (int(round(det.x1)), int(round(det.y1)))
+        pt2 = (int(round(det.x2)), int(round(det.y2)))
+        cv2.rectangle(canvas, pt1, pt2, color, 2)
+        tag = f"{det.label} {det.confidence:.2f}"
+        ty = max(pt1[1] - 6, 14)
+        cv2.putText(canvas, tag, (pt1[0], ty), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2, cv2.LINE_AA)
+        rendered += 1
+    return canvas, rendered
